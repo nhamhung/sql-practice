@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Practice</title>
+<meta name="description" content="Practise SQL in your browser on a small online-shop database (real PostgreSQL, nothing to install).">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5d6677;
+    --border: #dde1e8; --accent: #2f6fdf; --accent-text: #ffffff;
+    --ok: #1d8a4f; --ok-bg: #e6f5ec; --err: #c0392b; --err-bg: #fbeaea;
+    --code-bg: #eef1f6; --editor-bg: #fbfcfd; --hover: #eef3fd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c; --panel: #1c2027; --text: #e4e7ec; --muted: #9aa3b2;
+      --border: #2d333d; --accent: #5b8ff0; --accent-text: #0d1117;
+      --ok: #4cc47f; --ok-bg: #16301f; --err: #f07167; --err-bg: #3a1c1a;
+      --code-bg: #262b34; --editor-bg: #171a20; --hover: #232a38;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  code, textarea, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  #progress { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .layout {
+    display: grid; grid-template-columns: 260px minmax(0, 1fr) 250px;
+    gap: 16px; padding: 16px 20px; max-width: 1400px; margin: 0 auto;
+  }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+  aside.panel { padding: 10px; align-self: start; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .level { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 6px 4px; }
+  .level:first-child { margin-top: 2px; }
+  .ex-btn {
+    display: flex; gap: 8px; align-items: center; width: 100%; text-align: left;
+    background: none; border: 0; color: var(--text); padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px;
+  }
+  .ex-btn:hover { background: var(--hover); }
+  .ex-btn.active { background: var(--accent); color: var(--accent-text); }
+  .ex-btn .tick { width: 16px; flex: none; text-align: center; }
+  main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .task { padding: 16px 18px; }
+  .task .lvl { font-size: 12px; color: var(--muted); }
+  .task h2 { margin: 2px 0 8px; font-size: 20px; }
+  .task p { margin: 0; }
+  .reveal { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--code-bg); font-size: 14px; }
+  .editor-wrap { padding: 12px; }
+  textarea {
+    width: 100%; min-height: 140px; resize: vertical; padding: 10px 12px;
+    background: var(--editor-bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; line-height: 1.5; tab-size: 2;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  button.btn {
+    font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  }
+  button.btn:hover { background: var(--hover); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .kbd { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .feedback { padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+  .feedback.ok { background: var(--ok-bg); color: var(--ok); }
+  .feedback.err { background: var(--err-bg); color: var(--err); }
+  .feedback.info { background: var(--code-bg); color: var(--muted); }
+  .results { padding: 12px; overflow: hidden; }
+  .results h3, .schema h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .table-scroll { overflow: auto; max-height: 420px; }
+  table { border-collapse: collapse; font-size: 13.5px; }
+  th, td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; white-space: nowrap; }
+  th { background: var(--code-bg); position: sticky; top: 0; }
+  td.null { color: var(--muted); font-style: italic; }
+  .schema { padding: 12px; align-self: start; position: sticky; top: 12px; }
+  .tbl { margin-bottom: 12px; }
+  .tbl-name { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+  .tbl-name button { font-size: 12px; padding: 2px 8px; }
+  .cols { list-style: none; padding: 0; margin: 4px 0 0; font-size: 13px; }
+  .cols li { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+  .cols .type { color: var(--muted); font-size: 12px; }
+  .pk { color: var(--accent); font-size: 11px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  #loading { padding: 40px; text-align: center; color: var(--muted); }
+  @media (max-width: 1000px) {
+    .layout { grid-template-columns: 220px minmax(0, 1fr); }
+    .schema { grid-column: 1 / -1; position: static; }
+  }
+  @media (max-width: 700px) {
+    header { padding: 10px 16px; }
+    .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
+    aside.panel { position: static; max-height: 260px; }
+    .kbd { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SQL Practice: Online Shop</h1>
+    <div class="sub">Real PostgreSQL running in your browser. You can't break anything, and Reset brings the data back.</div>
+  </div>
+  <div id="progress"></div>
+</header>
+
+<div id="loading">Loading database…</div>
+
+<div class="layout" id="app" hidden>
+  <aside class="panel" id="list"></aside>
+
+  <main>
+    <section class="panel task">
+      <div class="lvl" id="ex-level"></div>
+      <h2 id="ex-title"></h2>
+      <p id="ex-task"></p>
+      <div id="reveal"></div>
+    </section>
+
+    <section class="panel editor-wrap">
+      <textarea id="sql" spellcheck="false" aria-label="SQL editor"></textarea>
+      <div class="buttons">
+        <button class="btn primary" id="run">▶ Run</button>
+        <button class="btn" id="check">✓ Check answer</button>
+        <button class="btn" id="hint">💡 Hint</button>
+        <button class="btn" id="solution">Show solution</button>
+        <button class="btn" id="next">Next →</button>
+        <span class="kbd">Ctrl/⌘ + Enter to run</span>
+      </div>
+    </section>
+
+    <div id="feedback"></div>
+
+    <section class="panel results">
+      <h3 id="results-title">Results</h3>
+      <div class="table-scroll" id="results"><span class="note">Run a query to see results here.</span></div>
+    </section>
+  </main>
+
+  <aside class="panel schema">
+    <h3>Tables</h3>
+    <div id="schema"></div>
+    <button class="btn" id="reset" style="width:100%">↺ Reset database</button>
+    <div class="note">Tip: you can also INSERT, UPDATE or DELETE. Reset (or reloading the page) restores the original data.</div>
+  </aside>
+</div>
+
+<script type="module">
+import { PGlite } from "https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js";
+import { SCHEMA_SQL } from "./db.js";
+import { EXERCISES } from "./exercises.js";
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("sqlpractice:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("sqlpractice:" + k, JSON.stringify(v)); } catch {} },
+};
+
+let db;
+let current = Math.min(store.get("current", 0), EXERCISES.length - 1);
+const solved = new Set(store.get("solved", []));
+const drafts = store.get("drafts", {});
+
+async function createDb() {
+  const fresh = new PGlite();
+  await fresh.exec(SCHEMA_SQL);
+  return fresh;
+}
+
+// ---------- results ----------
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function display(v) {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  return String(v);
+}
+function renderResult(res) {
+  if (!res || !res.fields || res.fields.length === 0) {
+    const n = res?.affectedRows;
+    $("results").innerHTML = `<span class="note">Done.${n !== undefined ? ` ${n} row(s) affected.` : ""}</span>`;
+    $("results-title").textContent = "Results";
+    return;
+  }
+  const head = res.fields.map((f) => `<th>${esc(f.name)}</th>`).join("");
+  const body = res.rows.map((r) => "<tr>" + r.map((v) => {
+    const d = display(v);
+    return d === null ? `<td class="null">NULL</td>` : `<td>${esc(d)}</td>`;
+  }).join("") + "</tr>").join("");
+  $("results").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  $("results-title").textContent = `Results (${res.rows.length} row${res.rows.length === 1 ? "" : "s"})`;
+}
+function feedback(kind, html) {
+  $("feedback").innerHTML = html ? `<div class="feedback ${kind}">${html}</div>` : "";
+}
+
+// Last statement that returned columns, or the last statement.
+function pickResult(results) {
+  for (let i = results.length - 1; i >= 0; i--) if (results[i].fields?.length) return results[i];
+  return results[results.length - 1];
+}
+
+async function runSql(sql) {
+  const results = await db.exec(sql, { rowMode: "array" });
+  return pickResult(results);
+}
+
+// Runs a query inside a transaction that is always rolled back, so checking never changes data.
+async function runIsolated(sql) {
+  await db.exec("BEGIN");
+  try { return await runSql(sql); }
+  finally { await db.exec("ROLLBACK").catch(() => {}); }
+}
+
+// ---------- checking ----------
+function norm(v) {
+  if (v === null || v === undefined) return "∅";
+  if (typeof v === "bigint") v = Number(v);
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === "number" || (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v))) {
+    return String(Math.round(Number(v) * 1e4) / 1e4);
+  }
+  return String(v).trim();
+}
+function rowsKey(rows, ordered) {
+  const keys = rows.map((r) => JSON.stringify(r.map(norm)));
+  if (!ordered) keys.sort();
+  return keys;
+}
+
+async function check() {
+  const ex = EXERCISES[current];
+  const sql = $("sql").value.trim();
+  if (!sql) return feedback("info", "Write a query first.");
+  let mine, expected;
+  try { mine = await runIsolated(sql); }
+  catch (e) { return feedback("err", "SQL error: " + esc(e.message)); }
+  expected = await runIsolated(ex.solution);
+  renderResult(mine);
+
+  if (!mine?.fields?.length) return feedback("err", "Your query didn't return any rows. Use a SELECT.");
+  const ec = expected.fields.length, mc = mine.fields.length;
+  if (mc !== ec) {
+    return feedback("err", `Not quite: your result has <b>${mc}</b> column${mc === 1 ? "" : "s"}, but the answer has <b>${ec}</b>. Check which columns you SELECT.`);
+  }
+  if (mine.rows.length !== expected.rows.length) {
+    return feedback("err", `Not quite: you got <b>${mine.rows.length}</b> row(s), but the answer has <b>${expected.rows.length}</b>. Check your WHERE / GROUP BY / LIMIT.`);
+  }
+  const a = rowsKey(mine.rows, false), b = rowsKey(expected.rows, false);
+  if (JSON.stringify(a) !== JSON.stringify(b)) {
+    return feedback("err", "Not quite: the number of rows is right, but some values are different. Check your columns and conditions.");
+  }
+  if (ex.ordered && JSON.stringify(rowsKey(mine.rows, true)) !== JSON.stringify(rowsKey(expected.rows, true))) {
+    return feedback("err", "Almost! The values are right, but the rows are in the wrong order. Check your ORDER BY.");
+  }
+  solved.add(current);
+  store.set("solved", [...solved]);
+  renderList(); renderProgress();
+  feedback("ok", current < EXERCISES.length - 1
+    ? "✅ Correct! Well done. Click <b>Next →</b> for the next exercise."
+    : "🎉 Correct! You finished every exercise. Great work!");
+}
+
+// ---------- UI ----------
+function renderList() {
+  let html = "", lastLevel = "";
+  EXERCISES.forEach((ex, i) => {
+    if (ex.level !== lastLevel) { html += `<div class="level">${esc(ex.level)}</div>`; lastLevel = ex.level; }
+    html += `<button class="ex-btn${i === current ? " active" : ""}" data-i="${i}">
+      <span class="tick">${solved.has(i) ? "✅" : i + 1}</span><span>${esc(ex.title)}</span></button>`;
+  });
+  $("list").innerHTML = html;
+}
+function renderProgress() {
+  $("progress").textContent = `${solved.size} / ${EXERCISES.length} solved`;
+}
+function show(i) {
+  if (!$("sql").dataset.loading) drafts[current] = $("sql").value;
+  store.set("drafts", drafts);
+  current = i; store.set("current", i);
+  const ex = EXERCISES[i];
+  $("ex-level").textContent = `Exercise ${i + 1} of ${EXERCISES.length} · ${ex.level}`;
+  $("ex-title").textContent = ex.title;
+  $("ex-task").innerHTML = ex.task;
+  $("reveal").innerHTML = "";
+  $("sql").value = drafts[i] ?? "";
+  $("next").disabled = i === EXERCISES.length - 1;
+  feedback();
+  renderList();
+}
+
+async function renderSchema() {
+  const res = await db.query(`
+    SELECT c.table_name, c.column_name, c.data_type,
+           EXISTS (SELECT 1 FROM information_schema.key_column_usage k
+                   JOIN information_schema.table_constraints t USING (constraint_name, table_name)
+                   WHERE t.constraint_type = 'PRIMARY KEY' AND k.table_name = c.table_name AND k.column_name = c.column_name) AS pk
+    FROM information_schema.columns c
+    WHERE c.table_schema = 'public'
+      AND c.table_name IN (SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE')
+    ORDER BY array_position(ARRAY['customers','products','orders','order_items'], c.table_name::text), c.ordinal_position`);
+  const tables = {};
+  for (const r of res.rows) (tables[r.table_name] ??= []).push(r);
+  const short = (t) => t.replace("character varying", "text").replace("timestamp without time zone", "timestamp");
+  $("schema").innerHTML = Object.entries(tables).map(([t, cols]) => `
+    <div class="tbl">
+      <div class="tbl-name"><span class="mono">${esc(t)}</span><button class="btn" data-peek="${esc(t)}">view</button></div>
+      <ul class="cols">${cols.map((c) => `<li><span class="mono">${esc(c.column_name)}${c.pk ? ' <span class="pk">PK</span>' : ""}</span><span class="type">${esc(short(c.data_type))}</span></li>`).join("")}</ul>
+    </div>`).join("");
+}
+
+async function run() {
+  const sql = $("sql").value.trim();
+  if (!sql) return feedback("info", "Write a query first.");
+  feedback();
+  try { renderResult(await runSql(sql)); }
+  catch (e) { feedback("err", "SQL error: " + esc(e.message)); }
+}
+
+function bind() {
+  $("list").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) show(+b.dataset.i); });
+  $("schema").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-peek]"); if (!b) return;
+    feedback(); renderResult(await runSql(`SELECT * FROM ${b.dataset.peek} LIMIT 50`));
+  });
+  $("run").onclick = run;
+  $("check").onclick = check;
+  $("hint").onclick = () => { $("reveal").innerHTML = `<div class="reveal">💡 ${EXERCISES[current].hint}</div>`; };
+  $("solution").onclick = () => {
+    if (!confirm("Try it yourself first! Show the solution anyway?")) return;
+    $("reveal").innerHTML = `<div class="reveal">Solution: <code>${esc(EXERCISES[current].solution)}</code></div>`;
+  };
+  $("next").onclick = () => { if (current < EXERCISES.length - 1) show(current + 1); };
+  $("reset").onclick = async () => {
+    if (!confirm("Reset the database to its original data? (Your progress is kept.)")) return;
+    await db.close(); db = await createDb(); await renderSchema();
+    feedback("info", "Database reset to the original data.");
+  };
+  $("sql").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
+    if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "  "); }
+  });
+  $("sql").addEventListener("input", () => { drafts[current] = $("sql").value; store.set("drafts", drafts); });
+}
+
+try {
+  db = await createDb();
+  await renderSchema();
+  bind();
+  $("sql").dataset.loading = "1";
+  show(current);
+  delete $("sql").dataset.loading;
+  renderProgress();
+  $("loading").hidden = true;
+  $("app").hidden = false;
+} catch (e) {
+  $("loading").textContent = "Could not load the database: " + e.message + ". Please reload the page.";
+}
+</script>
+</body>
+</html>
